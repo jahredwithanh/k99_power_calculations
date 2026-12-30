@@ -52,7 +52,9 @@ test_validation_power <- pmap_dfr(
 
 validation_test_summary <- test_validation_power %>%
   group_by(term, effect, sdlog) %>%
+  filter(dete)
   dplyr::summarise(n_reps = n(),
+                   report_out = mean(estimate),
                    power = sum(p.value < 0.05)/n()) %>%
   ungroup()
 
@@ -112,6 +114,7 @@ test_comparison_power <- pmap_dfr(
 comparison_test_summary <- test_comparison_power %>%
   group_by(term, effect, sd) %>%
   dplyr::summarise(n_reps = n(),
+                   estimate = mean(estimate),
                    power = sum(p_vs_1 < 0.05)/n()) %>%
   ungroup()
 

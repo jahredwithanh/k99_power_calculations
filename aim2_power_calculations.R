@@ -12,11 +12,67 @@ source("power_functions_script.R")
 set.seed(2026)
 
 ################################################################################
+##### Calculation 1: Temporal change between UCMR 3 and 5 evaluated with 
+  # log-linear Tobit regression model. Several values below were informed 
+  # by preliminary estimates based on UCMR 3 and 5.
+reps <- 1:1000
 
-# Aim 2: . I will use a log-linear regression model to quantify average proportional changes in PFAS concentrations from UCMR 3 to 5. Because temporal changes may be different along the conditional distribution of PFAS concentrations, I will also use quantile regression, with uncertainty quantified via bootstrapping methods. 
+aim2a_b0 <- 3.2 # intercept (estimate, above 20 ng/L on log scale)
+aim2a_sample_size <- 180 # approx. sample size
+aim2a_minimum1 <- 20 # UCMR 4 reporting limit (on ng/L scale)
+aim2a_minimum2 <- 4 # UCMR 5 reporting limit (on ng/L scale)
 
-# Because a large number of PFAS (up to 23) were not included in UCMR 3 but are included only in UCMR 5, I will also investigate the cross-sectional, relative probabilities of detecting each PFAS above the MRLs using modified Poisson regression models.68 For each PFAS detected in more than 10% of total CWS in UCMR 5, these models will be specified per the following: log⁡〖(〖"Detect" 〗_it)〗=β_0  + β_1 I("UCMR3 " 〖"detection" 〗_i) + δ_i  , where 〖"Detect" 〗_it refers to detection of a given analyte for CWS i in sample t during UCMR 5; 〖"UCMR3 detection" 〗_i is an indicator variable referring to prior detection of PFAS in earlier UCMR 3 monitoring for CWS i; and δ_i is a vector of fixed-effects for each CWS[L. 
+# scenarios for effect size and geometric standard deviation
+aim2a_proportional_effect_set <- c(1-0.95, 1-0.9, 1-0.8, 1-0.5, 1-0.3, 
+                                   1-0.2, 1-0.1, 1-0.05, 1-0.02, 1-0.01)
+aim2a_sdlog_set <- seq(0.1, 0.5, by = 0.1)
+aim2a_grid <- expand.grid(
+  reps = reps, 
+  # note: effects are prior to censoring below MRLs
+  aim2a_proportional_effect_set = aim2a_proportional_effect_set, 
+  aim2a_sdlog_set = aim2a_sdlog_set
+)
 
-# Aim 2: staggered diff-in-diff methods.
+aim2a_power <- pmap_dfr(
+  list(
+    x = aim2a_grid$reps,
+    y = aim2a_grid$aim2a_proportional_effect_set,
+    z = aim2a_grid$aim2a_sdlog_set
+  ),
+  .f = \(x, y, z) power_proportional_changes.f(
+    b0 = aim2a_b0,
+    proportional_effect = y,
+    aim2a_sample_size = aim2a_sample_size,
+    concentration_min1 = aim2a_minimum1,
+    concentration_min2 = aim2a_minimum2,
+    concentration_sdlog = z
+  ),
+  .id = "run"
+)
 
-# Specifically, I will quantify proportional changes in concentrations pre- and post-adoption of effective treatment adoption, controlled for temporal trends in the larger group of CWS without prior detections in UCMR 3, while allowing for staggered, evolving changes post-adoption. I will estimate the following specification: log⁡(Y_it)=γ_i+λ_t+Σ_(k≠0) β_k·I[t-T_(s(i))=k]+X_i^T δ_t+ε_it, where γ_i and λ_t are CWS and year fixed effects, and T_(s(i)) is the adoption year for CWS i (undefined for never-adopting CWS), X_i^⊤ is a vector of baseline CWS-level covariates interacted with year so that estimates do not condition on changes that follow adoption, and ε_it is the error term. 
+aim2a_power_summary <- aim2a_power %>%
+  group_by(term, effect, concentration_sdlog) %>%
+  # otherwise, there is no comparison group, so filter before plotting
+  filter(pct_cens_ucmr5 < 1) %>% 
+  dplyr::summarise(n_reps = n(),
+                   report_out = mean(estimate),
+                   power = sum(p.value < 0.05)/n(),
+                   mean_cens = mean(pct_cens_ucmr5)) %>%
+  ungroup()
+
+ggplot(aim2a_power_summary %>% filter(term == "x_bin"), 
+       aes(x = 1 - exp(effect), y = power)) + 
+  geom_point() + 
+  geom_line() + 
+  facet_wrap(~concentration_sdlog) +
+  scale_y_continuous(limits = c(0, 1)) +
+  scale_x_continuous(labels = scales::percent) +
+  geom_hline(yintercept = 0.8, color = "darkgrey", linetype = "dashed") +
+  labs(subtitle = "SD shown as strip/facet text.",
+       x = "% reduction (relative to UCMR 3)") +
+  theme_bw()
+
+ggsave(here("figures", "aim2", "power_aim2a.png"), width = 8, height = 6)
+
+################################################################################
+##### Calculation 2: TBD staggered DiD model power calculation
