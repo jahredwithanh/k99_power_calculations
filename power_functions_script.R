@@ -1,8 +1,6 @@
 ################################################################################
 # author: jahred m. liddie
-# purpose: power calculation functions jml's K99/R00 proposal
-################################################################################
-
+# purpose: power calculation functions for jml's K99/R00 proposal
 ################################################################################
 ##### Aim 1:
 ### Validation between estimated and reported total populations
@@ -77,3 +75,6 @@ power_comparison_linear.f <- function(b0 = test_b0, comparison_effect1 = NULL,
   return(summary_comparison_model1)
   
 }
+
+##### Aim 2:
+

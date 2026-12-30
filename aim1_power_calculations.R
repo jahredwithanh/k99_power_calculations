@@ -15,7 +15,7 @@ set.seed(2026)
 ##### Calculation 1: Validation for estimated <-> reported total populations.
   # Several values below were informed by preliminary estimates generated with 
   # versions 2.1 and 3.0 of the EPA's SAB datasets.
-reps <- 1:1000
+reps <- 1:100
 
 test_b0 <- 700 # intercept (estimate)
 test_validation_sample_size <- 44600 # approx. sample size, based on SAB dataset
