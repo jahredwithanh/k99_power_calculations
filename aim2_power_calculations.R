@@ -1,6 +1,6 @@
 ################################################################################
 # author: jahred m. liddie
-# purpose: power calculations for Aim 1 of jml's K99/R00 proposal
+# purpose: power calculations for Aim 2 of jml's K99/R00 proposal
 ################################################################################
 
 library(here)

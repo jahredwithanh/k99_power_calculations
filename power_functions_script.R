@@ -137,3 +137,46 @@ power_proportional_changes.f <- function(b0 = NULL,
   return(summary_aim2a_proportional_model)
   
 }
+
+##### Aim 3:
+### Assoc between drinking water detections and plasma concentrations
+power_aim3a_linear.f <- function(b0 = aim3a_geometric_mean, 
+                                 effect = NULL,
+                                 sample_size = aim3a_sample_size,
+                                 plasma_min = aim3a_minimum,
+                                 prob_detection = NULL,
+                                 plasma_sdlog = NULL) {
+  # assuming truncated normal
+  aim3a_data <- tibble(
+    x_drinking_water_detection = rbinom(n = aim3a_sample_size,
+                                        size = 1, 
+                                        prob = prob_detection)
+  )
+  
+  aim3a_data <- aim3a_data %>%
+    mutate(
+      y = rlnormTrunc(n = aim3a_sample_size, 
+                      mean = b0 + log(effect) * x_drinking_water_detection, 
+                      min = aim3a_minimum,
+                      sdlog = plasma_sdlog)
+    )
+  
+  aim3a_model <- lm(log(y) ~ x_drinking_water_detection, data = aim3a_data)
+  
+  summary_aim3a_model <- broom::tidy(aim3a_model)
+  
+  summary_aim3a_model <- summary_aim3a_model %>%
+    mutate(
+      effect = effect,
+      report_out = exp(estimate),
+      plasma_sdlog = plasma_sdlog,
+      detection_probability = prob_detection
+    )
+  
+  return(summary_aim3a_model)
+  
+}
+
+### TODO: Trends in plasma declines
+
+
