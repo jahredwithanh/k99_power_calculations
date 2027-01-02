@@ -177,6 +177,62 @@ power_aim3a_linear.f <- function(b0 = aim3a_geometric_mean,
   
 }
 
-### TODO: Trends in plasma declines
+### Trends in plasma declines
+power_aim3b_trend.f <- function(t0_geometric_mean = aim3a_geometric_mean, 
+                                t0_to_t1_change = NULL,
+                                intercept_effect = NULL,
+                                trend_proportional_difference = NULL,
+                                sample_size = aim3b_sample_size,
+                                plasma_min = aim3b_minimum,
+                                prob_detection = NULL,
+                                plasma_sdlog = NULL) {
+  
+  # assuming truncated normal at t0 and t1
+  aim3b_data <- tibble(
+    x_drinking_water_detection = rbinom(n = aim3b_sample_size,
+                                        size = 1, 
+                                        prob = prob_detection)
+  )
+  
+  aim3b_data <- aim3b_data %>%
+    mutate(
+      t0 = rlnormTrunc(n = aim3b_sample_size, 
+                       mean = t0_geometric_mean + 
+                         log(intercept_effect) * x_drinking_water_detection, 
+                       min = aim3b_minimum,
+                       sdlog = plasma_sdlog),
+      t1 = rlnormTrunc(n = aim3b_sample_size, 
+                       mean = t0_geometric_mean + 
+                         log(intercept_effect) * x_drinking_water_detection +
+                         log(t0_to_t1_change) + 
+                         log(trend_proportional_difference) * x_drinking_water_detection, 
+                       min = aim3b_minimum,
+                       sdlog = plasma_sdlog),
+      id = as.factor(1:aim3b_sample_size))
+  
+  aim3b_data_long <- pivot_longer(aim3b_data, 
+                                  cols = c(t0, t1),
+                                  names_to = "timepoint",
+                                  values_to = "y")
+  
+  aim3b_model <- lm(log(y) ~ x_drinking_water_detection * timepoint, 
+                    data = aim3b_data_long)
+  
+  summary_aim3b_model <- broom::tidy(aim3b_model)
+  
+  summary_aim3b_model
+  
+  summary_aim3b_model <- summary_aim3b_model %>%
+    mutate(
+      effect = effect,
+      trend_proportional_difference = trend_proportional_difference,
+      report_out = exp(estimate),
+      plasma_sdlog = plasma_sdlog,
+      detection_probability = prob_detection
+    )
+  
+  return(summary_aim3b_model)
+  
+}
 
-
+#####TODO Aim 4
