@@ -122,7 +122,7 @@ aim3b_power <- pmap_dfr(
 aim3b_power_summary <- aim3b_power %>%
   group_by(term, trend_proportional_difference, plasma_sdlog, detection_probability) %>%
   dplyr::summarise(n_reps = n(),
-                   report_out = mean(estimate),
+                   report_out = exp(mean(estimate, na.rm = T)),
                    power = sum(p.value < 0.05, na.rm = T)/n()) %>%
   ungroup()
 

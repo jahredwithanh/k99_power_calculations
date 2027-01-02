@@ -220,19 +220,172 @@ power_aim3b_trend.f <- function(t0_geometric_mean = aim3a_geometric_mean,
   
   summary_aim3b_model <- broom::tidy(aim3b_model)
   
-  summary_aim3b_model
-  
   summary_aim3b_model <- summary_aim3b_model %>%
-    mutate(
-      effect = effect,
-      trend_proportional_difference = trend_proportional_difference,
-      report_out = exp(estimate),
-      plasma_sdlog = plasma_sdlog,
-      detection_probability = prob_detection
-    )
+    mutate(effect = intercept_effect,
+           trend_proportional_difference = trend_proportional_difference,
+           report_out = exp(estimate),
+           plasma_sdlog = plasma_sdlog,
+           detection_probability = prob_detection)
   
   return(summary_aim3b_model)
   
 }
 
-#####TODO Aim 4
+##### Aim 4
+### Assoc between drinking water detections and hypertension
+power_aim4a_binary.f <- function(b0 = NULL, 
+                                 effect = NULL,
+                                 include_confounder = FALSE,
+                                 confounder_strength_z_x = 1.1,
+                                 confounder_strength_z_y = 1.1,
+                                 sample_size = aim4a_sample_size,
+                                 prob_detection = NULL) {
+  
+  if (include_confounder == FALSE) {
+    
+  aim4a_data <- tibble(
+    x_drinking_water_detection = rbinom(n = aim4a_sample_size,
+                                        size = 1, 
+                                        prob = prob_detection)
+  )
+  
+  aim4a_data <- aim4a_data %>%
+    mutate(
+      y = rbinom(n = aim4a_sample_size, 
+                 size = 1,
+                 prob = exp(log(b0) + 
+                              x_drinking_water_detection * log(effect)))
+      )
+  
+  aim4a_model <- glm(y ~ x_drinking_water_detection, 
+                     data = aim4a_data,
+                     family = "poisson")
+  
+  aim4a_model_robust <- coeftest(aim4a_model, 
+                                 vcov = vcovHC(aim4a_model, type = "HC1"))
+  
+  summary_aim4a_model <- tibble(
+    estimate = aim4a_model_robust["x_drinking_water_detection", "Estimate"],
+    estimate_SE = aim4a_model_robust["x_drinking_water_detection", "Std. Error"],
+    estimate_pvalue = aim4a_model_robust["x_drinking_water_detection", "Pr(>|z|)"],
+    PR_estimate = exp(estimate),
+    effect = effect,
+    detection_probability = prob_detection,
+    include_confounder = include_confounder
+  )
+  
+  }
+  
+  else {
+    
+    aim4a_data <- tibble(
+      z = rnorm(n = aim4a_sample_size, mean = 0, sd = 1)
+    )
+    
+    z_y_effect <- confounder_strength_z_y
+    z_x_effect <- confounder_strength_z_x
+    
+    aim4a_data <- aim4a_data %>%
+      mutate(x_drinking_water_detection = rbinom(n = aim4a_sample_size,
+                                                 size = 1,
+                                                 prob = exp(log(prob_detection) +
+                                                            z * log(z_x_effect))),
+             y = rbinom(n = aim4a_sample_size, 
+                        size = 1,
+                        prob = exp(log(b0) + z * log(z_y_effect) +
+                                     x_drinking_water_detection * log(effect)))
+             )
+    
+    aim4a_model <- glm(y ~ x_drinking_water_detection + z, 
+                       data = aim4a_data,
+                       family = "poisson")
+    
+    aim4a_model_robust <- coeftest(aim4a_model, 
+                                   vcov = vcovHC(aim4a_model, type = "HC1"))
+    
+    summary_aim4a_model <- tibble(
+      estimate = aim4a_model_robust["x_drinking_water_detection", "Estimate"],
+      estimate_SE = aim4a_model_robust["x_drinking_water_detection", "Std. Error"],
+      estimate_pvalue = aim4a_model_robust["x_drinking_water_detection", "Pr(>|z|)"],
+      PR_estimate = exp(estimate),
+      effect = effect,
+      detection_probability = prob_detection,
+      include_confounder = include_confounder
+    )
+  }
+  
+  return(summary_aim4a_model)
+  
+}
+
+power_aim4b_continuous.f <- function(b0 = NULL, 
+                                     effect = NULL,
+                                     include_confounder = FALSE,
+                                     confounder_strength_z_x = 1.1,
+                                     confounder_strength_z_y = 1.1,
+                                     sample_size = aim4b_sample_size,
+                                     prob_detection = NULL,
+                                     BP_sd = NULL) {
+  
+  if (include_confounder == FALSE) {
+    
+    aim4b_data <- tibble(
+      x_drinking_water_detection = rbinom(n = aim4b_sample_size,
+                                          size = 1, 
+                                          prob = prob_detection)
+    )
+    
+    aim4b_data <- aim4b_data %>%
+      mutate(y = rnorm(n = aim4b_sample_size, 
+                       # min = aim4b_minimum, # could also adapt for truncation
+                       mean = b0 + effect * x_drinking_water_detection,
+                       sd = BP_sd))
+    
+    aim4b_model <- lm(y ~ x_drinking_water_detection, data = aim4b_data)
+    
+    summary_aim4b_model <- broom::tidy(aim4b_model)
+    
+    summary_aim4b_model <- summary_aim4b_model %>%
+      mutate(effect = effect,
+             BP_sd = BP_sd,
+             include_confounder = include_confounder,
+             detection_probability = prob_detection)
+
+  }
+  
+  else {
+    
+    aim4b_data <- tibble(
+      z = rnorm(n = aim4b_sample_size, mean = 0, sd = 1)
+    )
+    
+    z_y_effect <- confounder_strength_z_y
+    z_x_effect <- confounder_strength_z_x
+    
+    aim4b_data <- aim4b_data %>%
+      mutate(x_drinking_water_detection = rbinom(n = aim4b_sample_size,
+                                                 size = 1,
+                                                 prob = exp(log(prob_detection) +
+                                                              z * log(z_x_effect))),
+    
+             y = rnorm(n = aim4a_sample_size, 
+                       # min = aim4b_minimum, # see above
+                       mean = b0 + z * z_y_effect +
+                         x_drinking_water_detection * effect,
+                       sd = BP_sd)
+      )
+    
+    aim4b_model <- lm(y ~ x_drinking_water_detection + z, data = aim4b_data)
+    
+    summary_aim4b_model <- broom::tidy(aim4b_model)
+    
+    summary_aim4b_model <- summary_aim4b_model %>%
+      mutate(effect = effect,
+             BP_sd = BP_sd,
+             include_confounder = include_confounder,
+             detection_probability = prob_detection)
+  }
+  
+  return(summary_aim4b_model)
+  
+}
